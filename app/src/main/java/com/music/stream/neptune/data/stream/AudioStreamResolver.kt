@@ -1,14 +1,16 @@
 package com.music.stream.neptune.data.stream
 
+import android.content.Context
+import android.net.ConnectivityManager
 import android.util.Log
-import com.metrolist.innertube.NewPipeExtractor
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.SongItem
-import com.metrolist.innertube.models.YouTubeClient
+import com.metrolist.music.constants.AudioQuality
+import com.metrolist.music.utils.YTPlayerUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class AudioStreamResolver {
+class AudioStreamResolver(private val context: Context) {
     companion object {
         private const val TAG = "AudioStreamResolver"
     }
@@ -31,76 +33,41 @@ class AudioStreamResolver {
                 filter = YouTube.SearchFilter.FILTER_SONG
             ).getOrNull()
 
-            val firstSong = searchResult?.items?.firstOrNull { it is SongItem } as? SongItem
-            val videoId = firstSong?.id
+            val songItem = searchResult?.items?.filterIsInstance<SongItem>()?.firstOrNull()
+            var videoId = songItem?.id
 
             if (videoId == null) {
-                Log.w(TAG, "No YouTube video found for: $searchQuery")
+                // Try searching general videos if song search yielded no results
+                val videoResult = YouTube.search(
+                    query = searchQuery,
+                    filter = YouTube.SearchFilter.FILTER_VIDEO
+                ).getOrNull()
+                videoId = videoResult?.items?.filterIsInstance<SongItem>()?.firstOrNull()?.id
+            }
+
+            if (videoId == null) {
+                Log.w(TAG, "No YouTube video ID found for: $searchQuery")
                 return@withContext null
             }
 
-            Log.d(TAG, "Found video: $videoId, resolving stream...")
+            Log.d(TAG, "Found videoId: $videoId, resolving via YTPlayerUtils...")
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
 
-            // Try 1: Direct player response
-            val playerResponse = YouTube.player(
-                videoId,
-                client = YouTubeClient.WEB_REMIX
+            val playbackResult = YTPlayerUtils.playerResponseForPlayback(
+                videoId = videoId,
+                audioQuality = AudioQuality.HIGH,
+                connectivityManager = cm
             ).getOrNull()
 
-            if (playerResponse != null) {
-                // Try direct URL from best audio format
-                val audioFormat = playerResponse.streamingData?.adaptiveFormats
-                    ?.filter { it.mimeType.startsWith("audio") }
-                    ?.maxByOrNull { it.bitrate ?: 0 }
-
-                val directUrl = audioFormat?.url ?: playerResponse.streamingData?.formats?.firstOrNull()?.url
-                if (directUrl != null) {
-                    Log.d(TAG, "Got direct URL for $videoId")
-                    return@withContext directUrl
-                }
-
-                // Try NewPipe deobfuscation for signatureCipher
-                if (audioFormat?.signatureCipher != null) {
-                    Log.d(TAG, "Trying NewPipe cipher deobfuscation for $videoId")
-                    try {
-                        val deobfuscatedUrl = NewPipeExtractor.getStreamUrl(audioFormat, videoId)
-                        if (deobfuscatedUrl != null) {
-                            Log.d(TAG, "NewPipe deobfuscated URL for $videoId")
-                            return@withContext deobfuscatedUrl
-                        }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "NewPipe getStreamUrl failed: ${e.message}")
-                    }
-                }
+            if (playbackResult != null && playbackResult.streamUrl.isNotBlank()) {
+                Log.d(TAG, "Successfully resolved stream URL via YTPlayerUtils for $videoId")
+                return@withContext playbackResult.streamUrl
             }
 
-            // Try 2: Full NewPipe extraction as last resort
-            try {
-                Log.d(TAG, "Trying full NewPipe extraction for $videoId")
-                val streams = NewPipeExtractor.newPipePlayer(videoId)
-                // Prefer audio itags (140=m4a 128kbps, 251=opus 160kbps, 141=m4a 256kbps)
-                val audioItags = listOf(141, 251, 140, 250, 249, 139)
-                for (itag in audioItags) {
-                    val match = streams.find { it.first == itag }
-                    if (match != null) {
-                        Log.d(TAG, "Got NewPipe stream URL for $videoId (itag=$itag)")
-                        return@withContext match.second
-                    }
-                }
-                // Fall back to any audio stream
-                val anyAudio = streams.firstOrNull()
-                if (anyAudio != null) {
-                    Log.d(TAG, "Got NewPipe fallback stream for $videoId")
-                    return@withContext anyAudio.second
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Full NewPipe extraction failed: ${e.message}")
-            }
-
-            Log.e(TAG, "All resolution methods failed for $videoId")
+            Log.e(TAG, "YTPlayerUtils failed to return streamUrl for $videoId")
             null
-        } catch (e: Exception) {
-            Log.e(TAG, "resolveStreamUrl error: ${e.message}")
+        } catch (t: Throwable) {
+            Log.e(TAG, "AudioStreamResolver exception: ${t.message}", t)
             null
         }
     }

@@ -3,6 +3,7 @@ package com.music.stream.neptune.di
 import android.content.Context
 import android.util.Log
 import androidx.media3.common.MediaItem
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -13,7 +14,6 @@ import java.util.concurrent.ConcurrentHashMap
 object SongPlayer {
     private const val TAG = "SongPlayer"
     private var player: ExoPlayer? = null
-    val audioStreamResolver = AudioStreamResolver()
     private var currentResolveJob: Job? = null
     private val streamCache = ConcurrentHashMap<String, String>()
 
@@ -21,7 +21,6 @@ object SongPlayer {
         "spotify:track:$spotifyTrackId|$title|$artist"
 
     private fun parsePlayKey(url: String): Triple<String?, String, String> {
-        // Returns (spotifyTrackId, title, artist)
         if (url.startsWith("spotify:track:")) {
             val afterPrefix = url.removePrefix("spotify:track:")
             val parts = afterPrefix.split("|")
@@ -34,13 +33,19 @@ object SongPlayer {
     }
 
     fun playSong(url: String, context: Context) {
-        // Cancel previous resolution
+        val appContext = context.applicationContext
         currentResolveJob?.cancel()
 
-        // Direct URL (already resolved or googlevideo)
+        // Stop current playing item before starting new play
+        runCatching {
+            player?.pause()
+            player?.clearMediaItems()
+        }
+
+        // Direct URL (already resolved)
         if (url.startsWith("http://") || url.startsWith("https://")) {
             if (url.contains("googlevideo.com") || url.contains("googleusercontent.com")) {
-                startPlayback(url, context)
+                startPlayback(url, appContext)
                 return
             }
         }
@@ -48,26 +53,18 @@ object SongPlayer {
         // Check cache first
         val cached = streamCache[url]
         if (cached != null) {
-            startPlayback(cached, context)
+            startPlayback(cached, appContext)
             return
         }
 
         // Parse structured play key
         val (trackId, title, artist) = parsePlayKey(url)
-
-        if (title.isBlank() && artist.isBlank() && trackId.isNullOrBlank()) {
-            // Can't resolve without metadata
-            Log.w(TAG, "Cannot resolve: no title/artist/trackId in url: $url")
-            if (url.startsWith("http")) {
-                startPlayback(url, context)
-            }
-            return
-        }
+        val resolver = AudioStreamResolver(appContext)
 
         currentResolveJob = CoroutineScope(Dispatchers.IO).launch {
             try {
-                val resolvedUrl = audioStreamResolver.resolveStreamUrl(
-                    title = title,
+                val resolvedUrl = resolver.resolveStreamUrl(
+                    title = if (title.isNotBlank()) title else url,
                     artist = artist,
                     spotifyTrackId = trackId
                 )
@@ -75,7 +72,7 @@ object SongPlayer {
                     streamCache[url] = resolvedUrl
                     withContext(Dispatchers.Main) {
                         if (isActive) {
-                            startPlayback(resolvedUrl, context)
+                            startPlayback(resolvedUrl, appContext)
                         }
                     }
                 } else {
@@ -105,31 +102,34 @@ object SongPlayer {
 
     private fun ensurePlayer(context: Context) {
         if (player == null) {
-            val dataSourceFactory = DefaultHttpDataSource.Factory()
-                .setUserAgent("Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
-                .setDefaultRequestProperties(mapOf(
-                    "Referer" to "https://music.youtube.com/",
-                    "Origin" to "https://music.youtube.com"
-                ))
+            val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+                .setUserAgent("Mozilla/5.0 (Linux; Android 14; Pixel) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36")
+                .setAllowCrossProtocolRedirects(true)
+
+            val dataSourceFactory = DefaultDataSource.Factory(context.applicationContext, httpDataSourceFactory)
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+
             player = ExoPlayer.Builder(context.applicationContext)
                 .setMediaSourceFactory(mediaSourceFactory)
+                .setHandleAudioBecomingNoisy(true)
                 .build()
         }
     }
 
     fun prefetchList(urls: List<String>, context: Context, count: Int = 3) {
+        val appContext = context.applicationContext
+        val resolver = AudioStreamResolver(appContext)
         CoroutineScope(Dispatchers.IO).launch {
             urls.take(count).forEach { url ->
                 if (streamCache.containsKey(url)) return@forEach
                 val (trackId, title, artist) = parsePlayKey(url)
                 if (title.isNotBlank() || artist.isNotBlank()) {
                     try {
-                        val resolved = audioStreamResolver.resolveStreamUrl(title, artist, trackId)
+                        val resolved = resolver.resolveStreamUrl(title, artist, trackId)
                         if (resolved != null) {
                             streamCache[url] = resolved
                         }
-                    } catch (_: Exception) {}
+                    } catch (_: Throwable) {}
                 }
             }
         }

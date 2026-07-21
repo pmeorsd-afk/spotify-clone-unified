@@ -229,10 +229,16 @@ fun PlayerScreen(navController: NavController) {
             ){
                 PlayerInfo(songTitle, songSinger, songId, context, isLiked)
 
+                val currentPos = SongPlayer.getCurrentPosition().toFloat()
+                val duration = SongPlayer.getDuration().toFloat()
+                val sliderValue = if (duration > 0f) (currentPos / duration).coerceIn(0f, 1f) else 0f
+
                 CustomSlider(
-                    value = SongPlayer.getCurrentPosition().toFloat() / SongPlayer.getDuration().toFloat(),
+                    value = sliderValue,
                     onValueChange = { newValue ->
-                        SongPlayer.seekTo((newValue * SongPlayer.getDuration()).toLong())
+                        if (duration > 0f) {
+                            SongPlayer.seekTo((newValue * duration).toLong())
+                        }
                         if(!songPlayingState){
                             SongPlayer.play()
                             playerViewModel.updateSongState(
