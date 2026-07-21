@@ -10,41 +10,38 @@ import kotlinx.coroutines.sync.withLock
 object SpotifyTokenProvider {
     private const val TAG = "SpotifyTokenProvider"
     private val mutex = Mutex()
-    private var cachedToken: String? = null
-    private var tokenExpiresAt: Long = 0L
+    private var expiresAtMs: Long = 0L
 
-    suspend fun ensureToken(context: Context): String? = mutex.withLock {
-        // Return cached token if still valid (with 60s buffer)
-        if (cachedToken != null && System.currentTimeMillis() < tokenExpiresAt - 60_000) {
-            return@withLock cachedToken
+    suspend fun ensureToken(context: Context): Boolean = mutex.withLock {
+        val now = System.currentTimeMillis()
+        if (Spotify.accessToken != null && now < expiresAtMs - 60_000L) {
+            return@withLock true
         }
-
-        val spDc = SpotifySession.getSpDc(context) ?: run {
-            Log.w(TAG, "No sp_dc cookie stored")
-            return@withLock null
+        val spDc = SpotifySession.getSpDc(context)
+        if (spDc.isNullOrBlank()) {
+            Log.w(TAG, "No sp_dc cookie set — Spotify data unavailable")
+            return@withLock false
         }
-        val spKey = SpotifySession.getSpKey(context).orEmpty()
-
         return@withLock try {
-            val tokenResult = SpotifyAuth.fetchAccessToken(spDc, spKey)
-            val token = tokenResult.getOrThrow()
-            cachedToken = token.accessToken
-            tokenExpiresAt = token.accessTokenExpirationTimestampMs
-            // Set the token on the Spotify API client
-            Spotify.accessToken = token.accessToken
-            Log.d(TAG, "Token refreshed, expires at ${tokenExpiresAt}")
-            cachedToken
+            val tokenResult = SpotifyAuth.fetchAccessToken(spDc)
+            val token = tokenResult.getOrNull()
+            if (token != null && token.accessToken.isNotBlank()) {
+                Spotify.accessToken = token.accessToken
+                expiresAtMs = token.accessTokenExpirationTimestampMs
+                Log.d(TAG, "Spotify token refreshed successfully")
+                true
+            } else {
+                Log.w(TAG, "Failed to fetch Spotify token (result was null or empty)")
+                false
+            }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to fetch token: ${e.message}")
-            cachedToken = null
-            tokenExpiresAt = 0
-            null
+            Log.e(TAG, "Failed to fetch Spotify token: ${e.message}")
+            false
         }
     }
 
     fun clearToken() {
-        cachedToken = null
-        tokenExpiresAt = 0
+        expiresAtMs = 0L
         Spotify.accessToken = null
     }
 }

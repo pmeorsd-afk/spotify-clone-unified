@@ -77,22 +77,15 @@ fun SearchScreen(navController: NavController) {
             .fillMaxSize()
             .background(Color(AppBackground.toArgb()))
     ) {
-        when(results){
-            is Response.Loading -> {
-                Log.d("homeMain", "loading-search-songs..")
-                Loader()
-            }
+        val songsList = (results as? Response.Success)?.data.orEmpty()
+        val isLoading = results is Response.Loading
 
-            is Response.Success -> {
-                val songsResponse = (results as Response.Success).data
-                Log.d("homeMain", "Success-search-songs.")
-                SumUpSearchScreen(navController = navController, songsResponse, searchViewModel)
-            }
-
-            is Response.Error -> {
-                Log.d("homeMain", "Error!!-search")
-            }
-        }
+        SumUpSearchScreen(
+            navController = navController,
+            songs = songsList,
+            isLoading = isLoading,
+            searchViewModel = searchViewModel
+        )
     }
 }
 
@@ -103,6 +96,7 @@ fun SearchScreen(navController: NavController) {
 fun SumUpSearchScreen(
     navController: NavController,
     songs: List<SongsModel>,
+    isLoading: Boolean,
     searchViewModel: SearchViewModel,
 ) {
     val context = LocalContext.current
@@ -128,14 +122,30 @@ fun SumUpSearchScreen(
             }
         }
         
-        if (text.isBlank()) {
-            item {
-                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text("Search for songs...", color = Color.Gray, fontSize = 16.sp)
+        when {
+            isLoading -> {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator(color = Color(0xFF1DB954))
+                    }
                 }
             }
-        } else {
-            items(songs.size){ song ->
+            text.isBlank() -> {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("Search for songs...", color = Color.Gray, fontSize = 16.sp)
+                    }
+                }
+            }
+            songs.isEmpty() -> {
+                item {
+                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        Text("No songs found for '$text'", color = Color.Gray, fontSize = 16.sp)
+                    }
+                }
+            }
+            else -> {
+                items(songs.size){ song ->
 
                 var isLiked by remember {
                     mutableStateOf(isSongLiked(context, songs[song].id.toString()))
