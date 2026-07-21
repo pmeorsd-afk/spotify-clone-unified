@@ -234,6 +234,7 @@ fun SumUpSearchScreen(
                 }
             }
         }
+    }
 
         item{
             Spacer(modifier = Modifier.height(130.dp))
