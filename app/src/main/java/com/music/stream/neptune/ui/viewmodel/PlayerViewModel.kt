@@ -64,7 +64,7 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
                     (currentSongIndex.value + 1),
                     currentSongAlbum.value
                 )
-                SongPlayer.playSong(nextSong.url, context, nextSong.title, nextSong.singer)
+                SongPlayer.playSong(nextSong.url, context)
             } else {
                 val nextSong = queueSongs[0]
                 updateSongState(
@@ -76,7 +76,7 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
                     0,
                     currentSongAlbum.value
                 )
-                SongPlayer.playSong(nextSong.url, context, nextSong.title, nextSong.singer)
+                SongPlayer.playSong(nextSong.url, context)
             }
         }
     }
@@ -86,12 +86,12 @@ class PlayerViewModel @Inject constructor(private val currentSongState: CurrentS
         if (currentSongIndex.value > 0) {
             val previousSong = queueSongs[(currentSongIndex.value-1)]
             updateSongState(previousSong.coverUri, previousSong.title, previousSong.singer, true, previousSong.id, (currentSongIndex.value-1), currentSongAlbum.value)
-            SongPlayer.playSong(previousSong.url, context, previousSong.title, previousSong.singer)
+            SongPlayer.playSong(previousSong.url, context)
         }
         else{
             val previousSong = queueSongs[queueSongs.size-1]
             updateSongState(previousSong.coverUri, previousSong.title, previousSong.singer, true, previousSong.id, queueSongs.size-1, currentSongAlbum.value)
-            SongPlayer.playSong(previousSong.url, context, previousSong.title, previousSong.singer)
+            SongPlayer.playSong(previousSong.url, context)
         }
 
     }

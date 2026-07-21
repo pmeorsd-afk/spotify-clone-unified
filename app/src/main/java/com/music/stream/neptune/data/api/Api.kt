@@ -8,7 +8,6 @@ import com.music.stream.neptune.data.entity.ArtistsModel
 import com.music.stream.neptune.data.entity.SongsModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import javax.inject.Inject
 
 class Api(private val context: Context) {
     private val TAG = "SpotifyApi"
@@ -40,7 +39,8 @@ class Api(private val context: Context) {
                 Log.w(TAG, "Auth failed or missing sp_dc cookie")
             }
             val result = Spotify.newReleases(limit = 20)
-            val albums = result.getOrThrow().albums.items.map { it ->
+            val items = result.getOrThrow().albums?.items.orEmpty()
+            val albums = items.map { it ->
                 AlbumsModel(
                     id = it.id.hashCode(),
                     artists = it.artists.joinToString(", ") { artist -> artist.name },
@@ -121,7 +121,8 @@ class Api(private val context: Context) {
                 Log.w(TAG, "Auth failed or missing sp_dc cookie")
             }
             val result = Spotify.search(query, listOf("track"), limit = 20)
-            val songs = result.getOrThrow().tracks.items.map { it ->
+            val items = result.getOrThrow().tracks?.items.orEmpty()
+            val songs = items.map { it ->
                 val artistName = it.artists.firstOrNull()?.name ?: ""
                 SongsModel(
                     id = it.id.hashCode(),
@@ -155,7 +156,8 @@ class Api(private val context: Context) {
             }
             val albumData = Spotify.album(albumId).getOrThrow()
             val coverUri = albumData.images.maxByOrNull { img -> img.width ?: 0 }?.url ?: ""
-            val songs = albumData.tracks.items.map { it ->
+            val items = albumData.tracks?.items.orEmpty()
+            val songs = items.map { it ->
                 val artistName = it.artists.firstOrNull()?.name ?: ""
                 SongsModel(
                     id = it.id.hashCode(),
