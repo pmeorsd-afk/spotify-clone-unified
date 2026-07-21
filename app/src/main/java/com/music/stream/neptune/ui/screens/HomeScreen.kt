@@ -65,7 +65,6 @@ import java.time.LocalTime
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun HomeScreen(navController: NavController){
-
     val homeViewModel : HomeViewModel = hiltViewModel()
     val albums by homeViewModel.albums.collectAsState()
     val artists by homeViewModel.artists.collectAsState()
@@ -76,30 +75,23 @@ fun HomeScreen(navController: NavController){
             .background(Color(AppBackground.toArgb()))
             .statusBarsPadding()
     ) {
-        when(albums){
-            is Response.Loading -> {
-                Log.d("homeMain", "loading...")
+        val albumsList = (albums as? Response.Success)?.data.orEmpty()
+        val artistsList = (artists as? Response.Success)?.data.orEmpty()
+
+        when {
+            albumsList.isNotEmpty() -> {
+                SumUpHomeScreen(navController = navController, albums = albumsList, artists = artistsList)
+            }
+            albums is Response.Loading || artists is Response.Loading -> {
                 Loader()
             }
-
-            is Response.Success -> {
-                val albumsResponse = (albums as Response.Success).data
-                val artistsResponse = (artists as Response.Success).data
-                Log.d("homeMain", "Success.")
-                SumUpHomeScreen(navController = navController, albums = albumsResponse, artists = artistsResponse)
-            }
-
-            is Response.Error -> {
-                Log.d("homeMain", "Error!!")
+            else -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(text = "Couldn't load music.\nCheck your connection.", color = Color.White, textAlign = TextAlign.Center)
+                }
             }
         }
     }
-
-
-    //Log.d("checker", albums.toString())
-
-
-
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -192,12 +184,8 @@ fun GreetingSection(name : String = "User") {
 @OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun HomePlaylistGrid(navController: NavController, albums: List<AlbumsModel>) {
-    val gridAlbums = mutableListOf<AlbumsModel>()
-
-    for (i in 0..7){
-        gridAlbums.add(albums[i])
-    }
-
+    val gridAlbums = albums.take(8)
+    if (gridAlbums.isEmpty()) return
     val chunkedAlbums = gridAlbums.chunked(2)
     Log.d("giveme", chunkedAlbums.toString())
     Column(

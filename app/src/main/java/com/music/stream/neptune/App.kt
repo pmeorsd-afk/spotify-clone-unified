@@ -28,17 +28,14 @@ fun App() {
 
     // Control TopBar and BottomBar
     when (navBackStackEntry?.destination?.route) {
-        Routes.Home.route -> {
-            bottomBarState.value = true
-        }
-        Routes.Search.route -> {
-            bottomBarState.value = true
-        }
-        Routes.Library.route -> {
-            bottomBarState.value = true
-        }
-        Routes.Album.route -> {
-            bottomBarState.value = false
+        Routes.Home.route -> bottomBarState.value = true
+        Routes.Search.route -> bottomBarState.value = true
+        Routes.Library.route -> bottomBarState.value = true
+        Routes.Login.route -> bottomBarState.value = false
+        else -> {
+            // Album, Artist, Player routes - check by prefix
+            val route = navBackStackEntry?.destination?.route ?: ""
+            bottomBarState.value = !route.startsWith(Routes.Album.route) && !route.startsWith(Routes.Player.route)
         }
     }
 

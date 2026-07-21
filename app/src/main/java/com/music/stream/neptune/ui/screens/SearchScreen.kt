@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,25 +69,23 @@ import com.music.stream.neptune.ui.viewmodel.SearchViewModel
 @Composable
 fun SearchScreen(navController: NavController) {
     val searchViewModel : SearchViewModel = hiltViewModel()
-    val songs by searchViewModel.songs.collectAsState()
-
-
+    val results by searchViewModel.results.collectAsState()
 
     Surface(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(AppBackground.toArgb()))
     ) {
-        when(songs){
+        when(results){
             is Response.Loading -> {
                 Log.d("homeMain", "loading-search-songs..")
                 Loader()
             }
 
             is Response.Success -> {
-                val songsResponse = (songs as Response.Success).data
-                Log.d("homeMain", "Success-search-songs. ${songsResponse.toString()}")
-                SumUpSearchScreen(navController = navController, songsResponse.sortedBy { it.title }, searchViewModel)
+                val songsResponse = (results as Response.Success).data
+                Log.d("homeMain", "Success-search-songs.")
+                SumUpSearchScreen(navController = navController, songsResponse, searchViewModel)
             }
 
             is Response.Error -> {
@@ -110,22 +109,6 @@ fun SumUpSearchScreen(
     var text by remember {
         mutableStateOf("")
     }
-    var searchedList = listOf<SongsModel>()
-    var times = 0
-
-
-    when(text){
-        "" -> {
-            searchedList = songs
-            times = searchedList.size
-        }
-        else -> {
-            searchedList = songs.filter {
-                it.title.lowercase().contains(text.lowercase()) || it.singer.lowercase().contains(text.lowercase())
-            }
-            times = searchedList.size
-        }
-    }
 
     LazyColumn(
         modifier = Modifier
@@ -140,96 +123,104 @@ fun SumUpSearchScreen(
         stickyHeader {
             SearchStickyBar(text) {
                 text = it
+                searchViewModel.search(it)
             }
         }
-
-        items(times){ song ->
-
-            var isLiked by remember {
-                mutableStateOf(isSongLiked(context, searchedList[song].id.toString()))
+        
+        if (text.isBlank()) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text("Search for songs...", color = Color.Gray, fontSize = 16.sp)
+                }
             }
-            val likeState = searchViewModel.likeState.value
-            LaunchedEffect(likeState){
-                isLiked = isSongLiked(context, searchedList[song].id.toString())
-            }
-            val songId = searchedList[song].id
-            val currentPlayingIndicatorColor = if(songId == searchViewModel.currentSongId.value) Color(
-                AppPalette.toArgb()) else Color.White
+        } else {
+            items(songs.size){ song ->
+
+                var isLiked by remember {
+                    mutableStateOf(isSongLiked(context, songs[song].id.toString()))
+                }
+                val likeState = searchViewModel.likeState.value
+                LaunchedEffect(likeState){
+                    isLiked = isSongLiked(context, songs[song].id.toString())
+                }
+                val songId = songs[song].id
+                val currentPlayingIndicatorColor = if(songId == searchViewModel.currentSongId.value) Color(
+                    AppPalette.toArgb()) else Color.White
 
 
-            Row(horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp, 8.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        SongPlayer.playSong(searchedList[song].url, context)
-                        //navController.navigate("${Routes.Player.route}")
-                        searchViewModel.updateSongState(
-                            searchedList[song].coverUri,
-                            searchedList[song].title,
-                            searchedList[song].singer,
-                            true,
-                            searchedList[song].id
-                        )
-                    }
-                ){
-
-                Row(horizontalArrangement = Arrangement.Start,
+                Row(horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .width(280.dp)) {
-                    GlideImage(
-                        modifier = Modifier
-                            .padding(0.dp, 0.dp, 10.dp, 0.dp)
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                        ,
-                        model = searchedList[song].coverUri,
-                        contentScale = ContentScale.Crop,
-                        failure = placeholder(R.drawable.placeholder),
-                        loading = placeholder(R.drawable.placeholder),
-                        contentDescription = ""
-                    )
-                    Column {
-                        Text(text = searchedList[song].title, color = currentPlayingIndicatorColor, fontSize = 14.sp, fontWeight = FontWeight.Medium )
-                        Text(text = searchedList[song].singer, color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-
-                Icon(
-                    modifier = Modifier
-                        .size(20.dp)
+                        .fillMaxWidth()
+                        .padding(16.dp, 8.dp)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) {
-                            if (isLiked) {
-                                removeLikedSongId(context, songId.toString())
-                            } else {
-                                addLikedSongId(context, songId.toString())
-                            }
-                            isLiked = isSongLiked(context, songId.toString())
-                            searchViewModel.updateLikeState(!searchViewModel.likeState.value)
+                            SongPlayer.playSong(songs[song].url, context)
+                            searchViewModel.updateSongState(
+                                songs[song].coverUri,
+                                songs[song].title,
+                                songs[song].singer,
+                                true,
+                                songs[song].id
+                            )
+                        }
+                    ){
 
+                    Row(horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .width(280.dp)) {
+                        GlideImage(
+                            modifier = Modifier
+                                .padding(0.dp, 0.dp, 10.dp, 0.dp)
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                            ,
+                            model = songs[song].coverUri,
+                            contentScale = ContentScale.Crop,
+                            failure = placeholder(R.drawable.placeholder),
+                            loading = placeholder(R.drawable.placeholder),
+                            contentDescription = ""
+                        )
+                        Column {
+                            Text(text = songs[song].title, color = currentPlayingIndicatorColor, fontSize = 14.sp, fontWeight = FontWeight.Medium )
+                            Text(text = songs[song].singer, color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+
+                    Icon(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                if (isLiked) {
+                                    removeLikedSongId(context, songId.toString())
+                                } else {
+                                    addLikedSongId(context, songId.toString())
+                                }
+                                isLiked = isSongLiked(context, songId.toString())
+                                searchViewModel.updateLikeState(!searchViewModel.likeState.value)
+
+                            },
+                        painter = if (isLiked){
+                            painterResource(id = R.drawable.added)
+                        }
+                        else{
+                            painterResource(id = R.drawable.ic_add)
+                        }
+                        ,
+                        tint = if (isLiked){
+                            Color.White
+                        }else{
+                            Color.Gray
                         },
-                    painter = if (isLiked){
-                        painterResource(id = R.drawable.added)
-                    }
-                    else{
-                        painterResource(id = R.drawable.ic_add)
-                    }
-                    ,
-                    tint = if (isLiked){
-                        Color.White
-                    }else{
-                        Color.Gray
-                    },
-                    contentDescription = ""
-                )
+                        contentDescription = ""
+                    )
+                }
             }
         }
 
@@ -249,9 +240,7 @@ fun SearchTopBar() {
             .padding(16.dp)
     ) {
         Text(text = "Search", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        //Icon(imageVector = Icons.Default.Person, contentDescription = "", tint = Color.White)
     }
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

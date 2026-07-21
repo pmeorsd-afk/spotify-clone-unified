@@ -7,16 +7,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.music.stream.neptune.data.api.SpotifySession
 import com.music.stream.neptune.ui.screens.AlbumScreen
 import com.music.stream.neptune.ui.screens.ArtistScreen
 import com.music.stream.neptune.ui.screens.HomeScreen
 import com.music.stream.neptune.ui.screens.LibraryScreen
 import com.music.stream.neptune.ui.screens.PlayerScreen
 import com.music.stream.neptune.ui.screens.SearchScreen
+import com.music.stream.neptune.ui.screens.SpotifyLoginScreen
 import com.music.stream.neptune.ui.viewmodel.PlayerViewModel
 
 @RequiresApi(Build.VERSION_CODES.S)
@@ -32,11 +36,22 @@ fun MyNavHost(
 
     Log.d("player", playerState.toString())
 
-//    val context = LocalContext.current
-//    var player : ExoPlayer? = null
-//    player = ExoPlayer.Builder(context).build()
+    val context = LocalContext.current
+    val isLoggedIn = remember { SpotifySession.isLoggedIn(context) }
+    val startDest = if (isLoggedIn) Routes.Home.route else Routes.Login.route
 
-    NavHost(navController = navHostController, startDestination = Routes.Home.route){
+    NavHost(navController = navHostController, startDestination = startDest){
+        composable(Routes.Login.route) {
+            LaunchedEffect(Unit) {
+                bottomBarState.value = false
+                bottomBarPlayerState.value = false
+            }
+            SpotifyLoginScreen {
+                navHostController.navigate(Routes.Home.route) {
+                    popUpTo(Routes.Login.route) { inclusive = true }
+                }
+            }
+        }
         composable(Routes.Home.route){
             LaunchedEffect(playerState) {
                 bottomBarState.value = true

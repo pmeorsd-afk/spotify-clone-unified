@@ -40,14 +40,11 @@ class ArtistViewModel @Inject constructor(private val repository: AppRepository,
 
     init {
         fetchArtists()
-        fetchSongs()
     }
 
-
-    private fun fetchSongs() = viewModelScope.launch(Dispatchers.IO) {
-        repository.provideSongs().collect { songs ->
+    fun fetchArtistSongs(artistName: String) = viewModelScope.launch(Dispatchers.IO) {
+        repository.getArtistSongs(artistName).collect { songs ->
             _songs.value = songs as Response<List<SongsModel>>
-
         }
     }
 

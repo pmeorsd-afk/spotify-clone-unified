@@ -30,14 +30,22 @@ class HomeViewModel @Inject constructor(private val repository: AppRepository)  
     }
 
     private fun fetchAlbums() = viewModelScope.launch(Dispatchers.IO) {
-            repository.provideAlbums().collect{ album ->
-                _albums.value = album as Response<List<AlbumsModel>>
+        try {
+            repository.provideAlbums().collect { album ->
+                _albums.value = album
             }
+        } catch (e: Exception) {
+            _albums.value = Response.Error(e.message ?: "Failed to load albums")
+        }
     }
 
     private fun fetchArtists() = viewModelScope.launch(Dispatchers.IO) {
-        repository.provideArtists().collect { artist ->
-            _artists.value = artist as Response<List<ArtistsModel>>
+        try {
+            repository.provideArtists().collect { artist ->
+                _artists.value = artist
+            }
+        } catch (e: Exception) {
+            _artists.value = Response.Error(e.message ?: "Failed to load artists")
         }
     }
 

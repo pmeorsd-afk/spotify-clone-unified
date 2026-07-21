@@ -6,7 +6,10 @@ data class SongsModel(
     val album : String,
     val singer : String,
     val coverUri : String,
-    val url : String
+    val url : String,
+    val spotifyTrackId: String = "",
+    val explicit: Boolean = false,
+    val durationMs: Long = 0L
 ){
-    constructor() : this(-1 ,"" ,"" ,"" ,"" ,"")
+    constructor() : this(-1 ,"" ,"" ,"" ,"" ,"", "", false, 0L)
 }
