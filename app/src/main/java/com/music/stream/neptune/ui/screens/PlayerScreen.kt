@@ -108,8 +108,12 @@ fun PlayerScreen(navController: NavController) {
     var dominentColor by remember {
         mutableStateOf(Color(AppBackground.toArgb()))
     }
-    Palette().extractSecondColorFromCoverUrl(context = context, songCoverUri){ color ->
-        dominentColor = color
+    LaunchedEffect(songCoverUri) {
+        if (songCoverUri.isNotBlank()) {
+            Palette().extractSecondColorFromCoverUrl(context = context, songCoverUri) { color ->
+                dominentColor = color
+            }
+        }
     }
 
     val songsResponse by playerViewModel.songs.collectAsState()

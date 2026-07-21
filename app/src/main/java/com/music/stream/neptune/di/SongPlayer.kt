@@ -83,19 +83,23 @@ object SongPlayer {
                 }
             } catch (e: CancellationException) {
                 // Expected when user taps another song
-            } catch (e: Exception) {
-                Log.e(TAG, "Error resolving stream: ${e.message}")
+            } catch (t: Throwable) {
+                Log.e(TAG, "Error resolving stream: ${t.message}")
             }
         }
     }
 
     private fun startPlayback(url: String, context: Context) {
-        ensurePlayer(context)
-        player?.let { p ->
-            val mediaItem = MediaItem.fromUri(url)
-            p.setMediaItem(mediaItem)
-            p.prepare()
-            p.playWhenReady = true
+        try {
+            ensurePlayer(context)
+            player?.let { p ->
+                val mediaItem = MediaItem.fromUri(url)
+                p.setMediaItem(mediaItem)
+                p.prepare()
+                p.playWhenReady = true
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "startPlayback error: ${t.message}")
         }
     }
 
@@ -108,7 +112,7 @@ object SongPlayer {
                     "Origin" to "https://music.youtube.com"
                 ))
             val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
-            player = ExoPlayer.Builder(context)
+            player = ExoPlayer.Builder(context.applicationContext)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .build()
         }

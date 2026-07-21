@@ -117,8 +117,12 @@ fun MiniPlayer(navController: NavHostController) {
     var darkVibrantColor by remember {
         mutableStateOf(Color(GridBackground.toArgb()))
     }
-    Palette().extractFirstColorFromImageUrl(context = context, songCoverUri){ color ->
-        darkVibrantColor = color
+    LaunchedEffect(songCoverUri) {
+        if (songCoverUri.isNotBlank()) {
+            Palette().extractFirstColorFromImageUrl(context = context, songCoverUri) { color ->
+                darkVibrantColor = color
+            }
+        }
     }
 
     var isLiked by remember {
