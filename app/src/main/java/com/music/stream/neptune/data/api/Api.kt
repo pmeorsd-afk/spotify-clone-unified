@@ -119,7 +119,7 @@ class Api(private val context: Context) {
                 ArtistsModel(
                     name = item.title,
                     coverUri = item.thumbnail ?: "",
-                    id = item.browseId
+                    id = item.id
                 )
             }.orEmpty()
             cachedArtists = artists

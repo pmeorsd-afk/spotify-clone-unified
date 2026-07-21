@@ -78,15 +78,15 @@ fun SpotifyLoginScreen(onLoginSuccess: () -> Unit) {
                     SpotifySession.save(context, spDc, spKey)
 
                     scope.launch(Dispatchers.IO) {
-                        var token: String? = null
+                        var success = false
                         repeat(3) { attempt ->
-                            token = SpotifyTokenProvider.ensureToken(context)
-                            if (token != null) return@repeat
+                            success = SpotifyTokenProvider.ensureToken(context)
+                            if (success) return@repeat
                             delay(1000)
                         }
 
                         withContext(Dispatchers.Main) {
-                            if (token != null) {
+                            if (success) {
                                 statusMessage = "Success!"
                                 delay(300)
                                 onLoginSuccess()
